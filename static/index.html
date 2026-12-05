@@ -3,100 +3,403 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Hospital MCP Assistant</title>
+<title>Patient System</title>
 <style>
+  :root { --brand:#0f6e6e; --brand-soft:#e3f1f1; --line:#dde3e8; --muted:#5a6672; --bg:#f4f6f8; --red:#b42318; --amber:#9a6700; --green:#1a7f37; }
   * { box-sizing: border-box; }
-  body { margin: 0; font-family: system-ui, sans-serif; background: #f4f6f8; color: #1d2733; }
-  header { background: #0f6e6e; color: #fff; padding: 16px 24px; }
-  header h1 { margin: 0; font-size: 20px; }
-  header p { margin: 4px 0 0; opacity: .85; font-size: 13px; }
-  main { max-width: 820px; margin: 0 auto; padding: 20px; }
-  #chat { display: flex; flex-direction: column; gap: 12px; min-height: 50vh; }
-  .msg { padding: 12px 14px; border-radius: 10px; white-space: pre-wrap; line-height: 1.45; }
-  .user { background: #0f6e6e; color: #fff; align-self: flex-end; max-width: 80%; }
-  .bot { background: #fff; border: 1px solid #dde3e8; }
-  .err { background: #fdecec; border: 1px solid #f3b9b9; }
-  details { margin-top: 8px; font-size: 12px; color: #5a6672; }
-  pre { background: #f0f3f5; padding: 8px; border-radius: 6px; overflow-x: auto; }
+  body { margin: 0; font-family: system-ui, "Segoe UI", sans-serif; background: var(--bg); color: #1d2733; font-size: 14px; }
+  header { background: var(--brand); color: #fff; padding: 0 20px; display: flex; align-items: center; gap: 24px; height: 56px; }
+  header h1 { margin: 0; font-size: 17px; white-space: nowrap; }
+  nav { display: flex; gap: 4px; flex: 1; }
+  nav button { background: none; border: 0; color: #ffffffbb; padding: 18px 12px; font-size: 14px; cursor: pointer; border-bottom: 3px solid transparent; }
+  nav button.on { color: #fff; border-bottom-color: #fff; font-weight: 600; }
+  .who { font-size: 13px; display: flex; gap: 12px; align-items: center; white-space: nowrap; }
+  .who button { background: #ffffff22; color: #fff; border: 0; border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+  main { max-width: 1200px; margin: 0 auto; padding: 20px; }
+  .tab { display: none; } .tab.on { display: block; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin-bottom: 18px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .card .n { font-size: 28px; font-weight: 700; color: var(--brand); }
+  .card .l { color: var(--muted); font-size: 13px; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  input, select, textarea { padding: 9px 10px; border: 1px solid #c8d0d7; border-radius: 7px; font-size: 14px; font-family: inherit; background: #fff; }
+  .btn { padding: 9px 14px; border: 0; border-radius: 7px; background: var(--brand); color: #fff; cursor: pointer; font-size: 14px; font-weight: 600; }
+  .btn.ghost { background: #fff; color: var(--brand); border: 1px solid var(--brand); }
+  .btn.danger { background: var(--red); }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { background: #f8fafb; font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+  tr.click { cursor: pointer; } tr.click:hover td { background: #f7fbfb; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; font-weight: 600; }
+  .pill.Admitted { background: #e6f4ea; color: var(--green); }
+  .pill.Discharged { background: #eef0f2; color: var(--muted); }
+  .pill.Under { background: #fff4d6; color: var(--amber); }
+  .empty { padding: 30px; text-align: center; color: var(--muted); background: #fff; border: 1px dashed var(--line); border-radius: 10px; }
+  /* modal */
+  .modal { position: fixed; inset: 0; background: #0006; display: none; align-items: flex-start; justify-content: center; padding: 40px 12px; overflow: auto; z-index: 10; }
+  .modal.on { display: flex; }
+  .box { background: #fff; border-radius: 12px; width: min(760px, 100%); padding: 22px; }
+  .box h2 { margin: 0 0 14px; font-size: 18px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+  .grid label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .grid .wide { grid-column: 1 / -1; }
+  .req::after { content: " *"; color: var(--red); }
+  .actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 18px; flex-wrap: wrap; }
+  .msg { margin-top: 10px; font-size: 14px; min-height: 1em; }
+  .msg.err { color: var(--red); } .msg.ok { color: var(--green); }
+  dl { display: grid; grid-template-columns: 160px 1fr; gap: 6px 12px; margin: 0; }
+  dt { color: var(--muted); } dd { margin: 0; white-space: pre-wrap; }
+  /* chat */
+  #chat { display: flex; flex-direction: column; gap: 12px; min-height: 45vh; }
+  .m { padding: 12px 14px; border-radius: 10px; line-height: 1.5; max-width: 900px; }
+  .m.user { background: var(--brand); color: #fff; align-self: flex-end; white-space: pre-wrap; }
+  .m.bot { background: #fff; border: 1px solid var(--line); }
+  .m.bot table { margin: 6px 0; font-size: 13px; }
+  .m.bot p { margin: 4px 0; } .m.bot ul { margin: 4px 0; padding-left: 20px; }
+  .m.err { background: #fdecec; border: 1px solid #f3b9b9; }
+  details { margin-top: 8px; font-size: 12px; color: var(--muted); }
+  pre { background: #f0f3f5; padding: 8px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
-  .chips button { border: 1px solid #0f6e6e; background: #fff; color: #0f6e6e; border-radius: 16px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
-  form { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 12px 0; background: #f4f6f8; }
-  input { flex: 1; padding: 12px; border: 1px solid #c8d0d7; border-radius: 8px; font-size: 15px; }
-  form button { padding: 0 20px; border: 0; border-radius: 8px; background: #0f6e6e; color: #fff; font-size: 15px; cursor: pointer; }
-  form button:disabled { opacity: .5; }
+  .chips button { border: 1px solid var(--brand); background: #fff; color: var(--brand); border-radius: 16px; padding: 6px 12px; cursor: pointer; font-size: 13px; }
+  #chatform { display: flex; gap: 8px; position: sticky; bottom: 0; padding: 12px 0; background: var(--bg); }
+  #chatform input { flex: 1; padding: 12px; font-size: 15px; }
+  .note { background: #fff8e6; border: 1px solid #f1d58a; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; font-size: 13px; }
+  h3 { margin: 22px 0 10px; font-size: 15px; }
+  @media (max-width: 700px) { header { flex-wrap: wrap; height: auto; padding: 8px 12px; gap: 4px; } nav button { padding: 10px 8px; } dl { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Hospital MCP Assistant</h1>
-  <p>AI agent with MCP tools: internal patients DB, openFDA drugs, FHIR vitals</p>
+  <h1 id="hname">Patient System</h1>
+  <nav>
+    <button data-tab="patients" class="on">Patients</button>
+    <button data-tab="chat" id="chatTab">AI Assistant</button>
+    <button data-tab="admin" id="adminTab" hidden>Admin</button>
+  </nav>
+  <div class="who"><span id="whoami"></span><button id="pwBtn">Password</button><button id="logout">Log out</button></div>
 </header>
+
 <main>
-  <div class="chips">
-    <button>Show patient MH-103</button>
-    <button>Which patients are admitted in Cardiology?</button>
-    <button>Give me hospital stats</button>
-    <button>Tell me about ibuprofen</button>
-    <button>Get observations for patient Smith</button>
-  </div>
-  <div id="chat"></div>
-  <form id="f">
-    <input id="q" placeholder="Ask about a patient, a drug, or vitals..." autocomplete="off">
-    <button id="send">Send</button>
-  </form>
+  <!-- ================= PATIENTS ================= -->
+  <section class="tab on" id="tab-patients">
+    <div class="cards" id="stats"></div>
+    <div class="bar">
+      <button class="btn" id="admitBtn">+ Admit patient</button>
+      <input id="q" placeholder="Search name, ID, phone, CNIC..." style="flex:1;min-width:200px">
+      <select id="fStatus">
+        <option value="">All statuses</option>
+        <option value="Admitted" selected>Admitted</option>
+        <option>Under observation</option>
+        <option>Discharged</option>
+      </select>
+      <select id="fDept"><option value="">All departments</option></select>
+    </div>
+    <div id="list"></div>
+  </section>
+
+  <!-- ================= AI CHAT ================= -->
+  <section class="tab" id="tab-chat">
+    <div class="note">AI answers can be wrong. Always check the record before acting on it. Patient details you type here are sent to the AI service (Groq) to get an answer.</div>
+    <div class="chips">
+      <button>Aaj kitne mareez admit hue?</button>
+      <button>Show all admitted patients in Cardiology</button>
+      <button>Hospital stats</button>
+      <button>Panadol (acetaminophen) ki warnings batao</button>
+    </div>
+    <div id="chat"></div>
+    <form id="chatform">
+      <input id="cq" placeholder="Ask, or e.g. 'Admit Ahmed Raza, 40, male, Cardiology, chest pain'" autocomplete="off">
+      <button class="btn" id="csend">Send</button>
+      <button type="button" class="btn ghost" id="cclear">New chat</button>
+    </form>
+  </section>
+
+  <!-- ================= ADMIN ================= -->
+  <section class="tab" id="tab-admin">
+    <h3>Staff accounts</h3>
+    <div class="bar"><button class="btn" id="addUserBtn">+ Add staff</button><button class="btn ghost" id="backupBtn">Backup now</button><span class="msg" id="adminMsg"></span></div>
+    <div id="users"></div>
+    <h3>Activity log (who did what)</h3>
+    <div id="activity"></div>
+  </section>
 </main>
+
+<!-- ================= MODALS ================= -->
+<div class="modal" id="mAdmit"><form class="box" id="admitForm">
+  <h2 id="admitTitle">Admit patient</h2>
+  <div class="grid">
+    <label class="req">Full name<input name="name" required></label>
+    <label class="req">Age<input name="age" type="number" min="0" max="130" required></label>
+    <label class="req">Gender<select name="gender" required><option value="">Select</option><option>Male</option><option>Female</option><option>Other</option></select></label>
+    <label class="req">Department<input name="department" list="deptList" required></label>
+    <label>Doctor<input name="doctor"></label>
+    <label>Ward<input name="ward"></label>
+    <label>Bed<input name="bed"></label>
+    <label>Blood group<select name="blood_group"><option value="">Unknown</option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>AB+</option><option>AB-</option><option>O+</option><option>O-</option></select></label>
+    <label>Phone<input name="phone"></label>
+    <label>CNIC<input name="cnic" placeholder="12345-1234567-1"></label>
+    <label>Attendant name<input name="attendant_name"></label>
+    <label>Attendant phone<input name="attendant_phone"></label>
+    <label class="wide">Address<input name="address"></label>
+    <label class="wide">Diagnosis / reason for admission<input name="diagnosis"></label>
+    <label class="wide">Notes<textarea name="notes" rows="2"></textarea></label>
+    <label id="statusField" hidden>Status<select name="status"><option>Admitted</option><option>Under observation</option><option>Discharged</option></select></label>
+  </div>
+  <div class="msg" id="admitMsg"></div>
+  <div class="actions"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn" id="admitSave">Save</button></div>
+</form></div>
+
+<div class="modal" id="mView"><div class="box">
+  <h2 id="vTitle"></h2>
+  <dl id="vBody"></dl>
+  <div class="msg" id="vMsg"></div>
+  <div class="actions">
+    <button class="btn ghost" data-close>Close</button>
+    <button class="btn ghost" id="vPrint">Print</button>
+    <button class="btn ghost" id="vEdit">Edit</button>
+    <button class="btn danger" id="vDischarge">Discharge</button>
+  </div>
+</div></div>
+
+<div class="modal" id="mUser"><form class="box" id="userForm" style="width:min(460px,100%)">
+  <h2>Add staff account</h2>
+  <div class="grid">
+    <label class="req">Username<input name="username" required pattern="[A-Za-z0-9]{3,}" title="At least 3 letters/numbers, no spaces"></label>
+    <label class="req">Full name<input name="full_name" required></label>
+    <label class="req">Password (min 8)<input name="password" type="password" minlength="8" required></label>
+    <label class="req">Role<select name="role"><option value="staff">Staff</option><option value="admin">Admin</option></select></label>
+  </div>
+  <div class="msg" id="userMsg"></div>
+  <div class="actions"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Create</button></div>
+</form></div>
+
+<div class="modal" id="mPw"><form class="box" id="pwForm" style="width:min(420px,100%)">
+  <h2>Change my password</h2>
+  <div class="grid">
+    <label class="req wide">Current password<input name="old_password" type="password" required></label>
+    <label class="req wide">New password (min 8)<input name="new_password" type="password" minlength="8" required></label>
+  </div>
+  <div class="msg" id="pwMsg"></div>
+  <div class="actions"><button type="button" class="btn ghost" data-close>Cancel</button><button class="btn">Change</button></div>
+</form></div>
+
+<datalist id="deptList">
+  <option>Emergency</option><option>General Medicine</option><option>Cardiology</option><option>Pediatrics</option>
+  <option>Gynecology</option><option>Orthopedics</option><option>Surgery</option><option>Neurology</option>
+  <option>Pulmonology</option><option>Endocrinology</option><option>ENT</option><option>Eye</option><option>ICU</option>
+</datalist>
+
 <script>
-  const chat = document.getElementById('chat');
-  const form = document.getElementById('f');
-  const input = document.getElementById('q');
-  const send = document.getElementById('send');
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let ME = null, current = null, editing = null, history = [];
 
-  function add(cls, text) {
-    const d = document.createElement('div');
-    d.className = 'msg ' + cls;
-    d.textContent = text;
-    chat.appendChild(d);
-    d.scrollIntoView({ behavior: 'smooth' });
-    return d;
-  }
+async function api(url, opts = {}) {
+  const r = await fetch(url, { headers: { 'Content-Type': 'application/json' }, ...opts,
+    body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (r.status === 401) { location.href = '/login'; throw new Error('Please log in'); }
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || r.statusText);
+  return d;
+}
+function show(id, on = true) { $(id).classList.toggle('on', on); }
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.modal').classList.remove('on'));
+document.querySelectorAll('.modal').forEach(m => m.addEventListener('mousedown', e => { if (e.target === m) m.classList.remove('on'); }));
+const pill = s => `<span class="pill ${esc((s||'').split(' ')[0])}">${esc(s)}</span>`;
 
-  async function ask(q) {
-    add('user', q);
-    const wait = add('bot', 'Thinking...');
-    send.disabled = true;
-    try {
-      const res = await fetch('/query', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.detail || res.statusText);
-      wait.textContent = data.answer || '(no answer)';
-      if (data.tool_calls && data.tool_calls.length) {
-        const det = document.createElement('details');
-        const sum = document.createElement('summary');
-        sum.textContent = 'Tools used: ' + data.tool_calls.map(t => t.tool).join(', ');
-        const pre = document.createElement('pre');
-        pre.textContent = JSON.stringify(data.tool_calls, null, 2);
-        det.append(sum, pre);
-        wait.appendChild(det);
-      }
-    } catch (e) {
-      wait.className = 'msg err';
-      wait.textContent = 'Error: ' + e.message;
-    } finally {
-      send.disabled = false;
+// ---------- tabs ----------
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab));
+  if (b.dataset.tab === 'admin') loadAdmin();
+  if (b.dataset.tab === 'chat') $('#cq').focus();
+});
+
+// ---------- start ----------
+(async () => {
+  const d = await api('/api/me');
+  ME = d.user;
+  $('#hname').textContent = d.hospital; document.title = d.hospital + ' - Patients';
+  $('#whoami').textContent = (ME.full_name || ME.username) + (ME.role === 'admin' ? ' (admin)' : '');
+  $('#adminTab').hidden = ME.role !== 'admin';
+  if (!d.ai_enabled) $('#chatTab').hidden = true;
+  loadAll();
+})();
+$('#logout').onclick = async () => { await api('/api/logout', { method: 'POST' }); location.href = '/login'; };
+
+// ---------- patients ----------
+async function loadStats() {
+  const s = await api('/api/stats');
+  $('#stats').innerHTML = [
+    ['Currently admitted', s.currently_admitted], ['Admitted today', s.admitted_today],
+    ['Discharged today', s.discharged_today], ['Total records', s.total_patients],
+  ].map(([l, n]) => `<div class="card"><div class="n">${n}</div><div class="l">${l}</div></div>`).join('');
+  const depts = new Set([...$('#fDept').options].map(o => o.value));
+  Object.keys(s.admitted_by_department).forEach(d => { if (d && !depts.has(d)) $('#fDept').add(new Option(d, d)); });
+}
+async function loadList() {
+  const q = $('#q').value.trim();
+  const p = new URLSearchParams(q ? { q } : { status: $('#fStatus').value, department: $('#fDept').value });
+  const d = await api('/api/patients?' + p);
+  if (!d.patients.length) { $('#list').innerHTML = '<div class="empty">No patients found.</div>'; return; }
+  $('#list').innerHTML = `<table><thead><tr><th>ID</th><th>Name</th><th>Age/Sex</th><th>Department</th><th>Ward / Bed</th><th>Admitted</th><th>Status</th></tr></thead><tbody>` +
+    d.patients.map(p => `<tr class="click" data-id="${esc(p.patient_id)}"><td><b>${esc(p.patient_id)}</b></td><td>${esc(p.name)}</td>
+      <td>${esc(p.age)} / ${esc((p.gender||'')[0])}</td><td>${esc(p.department)}</td><td>${esc([p.ward, p.bed].filter(Boolean).join(' / '))}</td>
+      <td>${esc(p.admission_date || '')}</td><td>${pill(p.status)}</td></tr>`).join('') + '</tbody></table>';
+  document.querySelectorAll('tr.click').forEach(tr => tr.onclick = () => openPatient(tr.dataset.id));
+}
+const loadAll = () => Promise.all([loadStats(), loadList()]);
+let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(loadList, 250); };
+$('#fStatus').onchange = loadList; $('#fDept').onchange = loadList;
+
+const LABELS = { patient_id:'Patient ID', name:'Name', age:'Age', gender:'Gender', blood_group:'Blood group', department:'Department',
+  doctor:'Doctor', ward:'Ward', bed:'Bed', diagnosis:'Diagnosis', phone:'Phone', cnic:'CNIC', address:'Address',
+  attendant_name:'Attendant', attendant_phone:'Attendant phone', admission_date:'Admission date', discharge_date:'Discharge date',
+  status:'Status', notes:'Notes', created_at:'Created', updated_at:'Last updated' };
+
+async function openPatient(id) {
+  current = await api('/api/patients/' + encodeURIComponent(id));
+  $('#vTitle').textContent = `${current.name} (${current.patient_id})`;
+  $('#vBody').innerHTML = Object.entries(LABELS).filter(([k]) => current[k] != null && current[k] !== '')
+    .map(([k, l]) => `<dt>${l}</dt><dd>${k === 'status' ? pill(current[k]) : esc(current[k])}</dd>`).join('');
+  $('#vMsg').textContent = '';
+  $('#vDischarge').hidden = current.status === 'Discharged';
+  show('#mView');
+}
+$('#vPrint').onclick = () => {
+  const w = window.open('', '_blank');
+  w.document.write(`<title>${esc(current.patient_id)}</title><style>body{font-family:sans-serif;padding:30px}dl{display:grid;grid-template-columns:180px 1fr;gap:8px}dt{color:#666}</style>
+    <h2>${esc($('#hname').textContent)}</h2><h3>Patient record: ${esc(current.name)} (${esc(current.patient_id)})</h3>
+    <dl>${Object.entries(LABELS).filter(([k]) => current[k]).map(([k, l]) => `<dt>${l}</dt><dd>${esc(current[k])}</dd>`).join('')}</dl>
+    <p style="margin-top:40px;color:#666">Printed ${new Date().toLocaleString()} by ${esc(ME.username)}</p>`);
+  w.document.close(); w.print();
+};
+$('#vDischarge').onclick = async () => {
+  const notes = prompt(`Discharge ${current.name} (${current.patient_id})?\n\nOptional discharge note:`, '');
+  if (notes === null) return;
+  try { await api(`/api/patients/${encodeURIComponent(current.patient_id)}/discharge`, { method: 'POST', body: { notes } });
+        await openPatient(current.patient_id); $('#vMsg').className = 'msg ok'; $('#vMsg').textContent = 'Discharged.'; loadAll(); }
+  catch (e) { $('#vMsg').className = 'msg err'; $('#vMsg').textContent = e.message; }
+};
+
+function openForm(p) {
+  editing = p || null;
+  const f = $('#admitForm'); f.reset();
+  $('#admitTitle').textContent = p ? `Edit ${p.name} (${p.patient_id})` : 'Admit patient';
+  $('#statusField').hidden = !p;
+  if (p) for (const el of f.elements) if (el.name && p[el.name] != null) el.value = p[el.name];
+  $('#admitMsg').textContent = '';
+  show('#mView', false); show('#mAdmit'); f.elements.name.focus();
+}
+$('#admitBtn').onclick = () => openForm();
+$('#vEdit').onclick = () => openForm(current);
+$('#admitForm').onsubmit = async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(new FormData(e.target));
+  for (const k in data) if (data[k] === '') data[k] = null;
+  data.age = Number(data.age);
+  const msg = $('#admitMsg'); $('#admitSave').disabled = true;
+  try {
+    let r;
+    if (editing) {
+      const changes = {};
+      for (const k in data) if ((data[k] ?? null) !== (editing[k] ?? null) && !(k === 'age' && data[k] == editing[k])) changes[k] = data[k];
+      if (!Object.keys(changes).length) { show('#mAdmit', false); return; }
+      r = await api('/api/patients/' + encodeURIComponent(editing.patient_id), { method: 'PATCH', body: changes });
+    } else {
+      delete data.status;
+      r = await api('/api/patients', { method: 'POST', body: data });
     }
-  }
+    show('#mAdmit', false); loadAll(); openPatient(r.patient.patient_id);
+  } catch (x) { msg.className = 'msg err'; msg.textContent = x.message; }
+  finally { $('#admitSave').disabled = false; }
+};
 
-  form.addEventListener('submit', e => {
-    e.preventDefault();
-    const q = input.value.trim();
-    if (q) { input.value = ''; ask(q); }
+// ---------- password ----------
+$('#pwBtn').onclick = () => { $('#pwForm').reset(); $('#pwMsg').textContent = ''; show('#mPw'); };
+$('#pwForm').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/me/password', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) });
+        $('#pwMsg').className = 'msg ok'; $('#pwMsg').textContent = 'Password changed.'; e.target.reset(); }
+  catch (x) { $('#pwMsg').className = 'msg err'; $('#pwMsg').textContent = x.message; }
+};
+
+// ---------- admin ----------
+async function loadAdmin() {
+  const [u, a] = await Promise.all([api('/api/users'), api('/api/activity')]);
+  $('#users').innerHTML = `<table><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Created</th><th></th></tr></thead><tbody>` +
+    u.users.map(x => `<tr><td><b>${esc(x.username)}</b></td><td>${esc(x.full_name)}</td><td>${esc(x.role)}</td>
+      <td>${x.active ? 'Active' : '<span style="color:var(--red)">Disabled</span>'}</td><td>${esc(x.created_at)}</td>
+      <td style="white-space:nowrap"><button class="btn sm ghost" data-reset="${esc(x.username)}">Reset password</button>
+      ${x.username !== ME.username ? `<button class="btn sm ${x.active ? 'danger' : ''}" data-toggle="${esc(x.username)}" data-active="${x.active ? 0 : 1}">${x.active ? 'Disable' : 'Enable'}</button>` : ''}</td></tr>`).join('') + '</tbody></table>';
+  $('#activity').innerHTML = a.activity.length ? `<table><thead><tr><th>When</th><th>User</th><th>Action</th><th>Patient</th><th>Details</th></tr></thead><tbody>` +
+    a.activity.map(x => `<tr><td style="white-space:nowrap">${esc(x.at)}</td><td>${esc(x.username)}</td><td>${esc(x.action)}</td><td>${esc(x.patient_id)}</td><td>${esc(x.details)}</td></tr>`).join('') + '</tbody></table>'
+    : '<div class="empty">No activity yet.</div>';
+  document.querySelectorAll('[data-reset]').forEach(b => b.onclick = async () => {
+    const pw = prompt(`New password for ${b.dataset.reset} (min 8 characters):`); if (!pw) return;
+    try { await api(`/api/users/${b.dataset.reset}/password`, { method: 'POST', body: { password: pw } }); adminMsg('Password reset.'); }
+    catch (e) { adminMsg(e.message, true); }
   });
-  document.querySelectorAll('.chips button').forEach(b =>
-    b.addEventListener('click', () => ask(b.textContent)));
+  document.querySelectorAll('[data-toggle]').forEach(b => b.onclick = async () => {
+    try { await api(`/api/users/${b.dataset.toggle}/active`, { method: 'POST', body: { active: b.dataset.active === '1' } }); loadAdmin(); }
+    catch (e) { adminMsg(e.message, true); }
+  });
+}
+function adminMsg(t, err) { const m = $('#adminMsg'); m.className = 'msg ' + (err ? 'err' : 'ok'); m.textContent = t; }
+$('#addUserBtn').onclick = () => { $('#userForm').reset(); $('#userMsg').textContent = ''; show('#mUser'); };
+$('#userForm').onsubmit = async e => {
+  e.preventDefault();
+  try { await api('/api/users', { method: 'POST', body: Object.fromEntries(new FormData(e.target)) }); show('#mUser', false); loadAdmin(); }
+  catch (x) { $('#userMsg').className = 'msg err'; $('#userMsg').textContent = x.message; }
+};
+$('#backupBtn').onclick = async () => { try { adminMsg((await api('/api/backup', { method: 'POST' })).message); } catch (e) { adminMsg(e.message, true); } };
+
+// ---------- AI chat ----------
+function md(src) {  // tiny, safe markdown: escape first, then tables / lists / bold / headings
+  const lines = esc(src).split('\n'); let out = '', i = 0;
+  const inline = s => s.replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  while (i < lines.length) {
+    const l = lines[i];
+    if (/^\s*\|/.test(l) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+      const cells = r => r.trim().replace(/^\||\|$/g, '').split('|').map(c => inline(c.trim()));
+      out += '<table><thead><tr>' + cells(l).map(c => `<th>${c}</th>`).join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && /^\s*\|/.test(lines[i])) out += '<tr>' + cells(lines[i++]).map(c => `<td>${c}</td>`).join('') + '</tr>';
+      out += '</tbody></table>'; continue;
+    }
+    if (/^\s*[-*] /.test(l)) {
+      out += '<ul>'; while (i < lines.length && /^\s*[-*] /.test(lines[i])) out += `<li>${inline(lines[i++].replace(/^\s*[-*] /, ''))}</li>`;
+      out += '</ul>'; continue;
+    }
+    const h = l.match(/^#{1,4} (.*)/);
+    out += h ? `<p><b>${inline(h[1])}</b></p>` : (l.trim() ? `<p>${inline(l)}</p>` : '');
+    i++;
+  }
+  return out;
+}
+function bubble(cls, html) {
+  const d = document.createElement('div'); d.className = 'm ' + cls; d.innerHTML = html;
+  $('#chat').appendChild(d); d.scrollIntoView({ behavior: 'smooth', block: 'end' }); return d;
+}
+async function ask(q) {
+  bubble('user', esc(q));
+  const w = bubble('bot', 'Thinking...'); $('#csend').disabled = true;
+  try {
+    const d = await api('/query', { method: 'POST', body: { query: q, history } });
+    w.innerHTML = md(d.answer || '(no answer)');
+    history.push({ role: 'user', content: q }, { role: 'assistant', content: d.answer || '' });
+    if (d.tool_calls?.length) {
+      w.insertAdjacentHTML('beforeend', `<details><summary>Tools used: ${esc(d.tool_calls.map(t => t.tool).join(', '))}</summary><pre>${esc(JSON.stringify(d.tool_calls, null, 2))}</pre></details>`);
+      if (d.tool_calls.some(t => /admit|update|discharge/.test(t.tool))) loadAll();
+    }
+  } catch (e) { w.className = 'm err'; w.textContent = 'Error: ' + e.message; }
+  finally { $('#csend').disabled = false; $('#cq').focus(); }
+}
+$('#chatform').onsubmit = e => { e.preventDefault(); const q = $('#cq').value.trim(); if (q) { $('#cq').value = ''; ask(q); } };
+document.querySelectorAll('.chips button').forEach(b => b.onclick = () => ask(b.textContent));
+$('#cclear').onclick = () => { history = []; $('#chat').innerHTML = ''; };
 </script>
 </body>
 </html>

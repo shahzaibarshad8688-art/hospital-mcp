@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .env
 hospital.db
+hospital.db-wal
+hospital.db-shm
+backups/
