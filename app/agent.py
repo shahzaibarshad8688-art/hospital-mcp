@@ -1,9 +1,13 @@
-"""LangGraph ReAct agent that uses the MCP server's tools via a Groq LLM."""
+"""AI agent: Groq LLM + tools from our MCP server, with a simple tool-calling loop.
+
+No LangChain/LangGraph needed: we talk to the MCP server with the official
+`mcp` client and give its tools to Groq (OpenAI-style function calling).
+"""
 import json
 
-from langchain_groq import ChatGroq
-from langchain_mcp_adapters.client import MultiServerMCPClient
-from langgraph.prebuilt import create_react_agent
+from groq import AsyncGroq
+from mcp import ClientSession
+from mcp.client.streamable_http import streamablehttp_client
 
 from app.config import settings
 
@@ -19,36 +23,68 @@ Rules:
 - If a tool returns an error, say so plainly.
 """
 
-_client = MultiServerMCPClient(
-    {"hospital": {"url": settings.mcp_url, "transport": "streamable_http"}}
-)
+MAX_STEPS = 6  # max LLM <-> tool round trips per question
 
 
-def _parse(content):
-    if isinstance(content, list):
-        content = "\n".join(
-            b.get("text", "") if isinstance(b, dict) else str(b) for b in content
-        )
+def _parse(text: str):
     try:
-        return json.loads(content)
+        return json.loads(text)
     except (TypeError, json.JSONDecodeError):
-        return content
+        return text
+
+
+def _to_groq_tool(tool) -> dict:
+    return {
+        "type": "function",
+        "function": {
+            "name": tool.name,
+            "description": tool.description or "",
+            "parameters": tool.inputSchema,
+        },
+    }
 
 
 async def run_agent(query: str) -> dict:
-    tools = await _client.get_tools()
-    llm = ChatGroq(model=settings.GROQ_MODEL, api_key=settings.GROQ_API_KEY)
-    agent = create_react_agent(llm, tools, prompt=SYSTEM_PROMPT)
-    result = await agent.ainvoke({"messages": [{"role": "user", "content": query}]})
+    llm = AsyncGroq(api_key=settings.GROQ_API_KEY)
+    calls: list[dict] = []
 
-    calls: dict[str, dict] = {}
-    answer = ""
-    for msg in result["messages"]:
-        for tc in getattr(msg, "tool_calls", None) or []:
-            calls[tc["id"]] = {"tool": tc["name"], "arguments": tc["args"], "result": None}
-        if msg.type == "tool" and msg.tool_call_id in calls:
-            calls[msg.tool_call_id]["result"] = _parse(msg.content)
-        if msg.type == "ai" and msg.content:
-            answer = msg.content
+    async with streamablehttp_client(settings.mcp_url) as (read, write, _):
+        async with ClientSession(read, write) as session:
+            await session.initialize()
+            tools = [_to_groq_tool(t) for t in (await session.list_tools()).tools]
 
-    return {"query": query, "tool_calls": list(calls.values()), "answer": answer}
+            messages = [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": query},
+            ]
+
+            for _ in range(MAX_STEPS):
+                resp = await llm.chat.completions.create(
+                    model=settings.GROQ_MODEL, messages=messages, tools=tools
+                )
+                msg = resp.choices[0].message
+
+                if not msg.tool_calls:
+                    return {"query": query, "tool_calls": calls, "answer": msg.content or ""}
+
+                messages.append({
+                    "role": "assistant",
+                    "content": msg.content or "",
+                    "tool_calls": [
+                        {
+                            "id": tc.id,
+                            "type": "function",
+                            "function": {"name": tc.function.name, "arguments": tc.function.arguments},
+                        }
+                        for tc in msg.tool_calls
+                    ],
+                })
+
+                for tc in msg.tool_calls:
+                    args = json.loads(tc.function.arguments or "{}")
+                    result = await session.call_tool(tc.function.name, args)
+                    text = "\n".join(c.text for c in result.content if hasattr(c, "text"))
+                    calls.append({"tool": tc.function.name, "arguments": args, "result": _parse(text)})
+                    messages.append({"role": "tool", "tool_call_id": tc.id, "content": text})
+
+    return {"query": query, "tool_calls": calls, "answer": "Stopped: too many tool steps."}

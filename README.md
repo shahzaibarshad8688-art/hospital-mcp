@@ -1,17 +1,17 @@
-# Hospital MCP Assistant
+﻿# Hospital MCP Assistant
 
 An AI hospital assistant built on the **Model Context Protocol (MCP)**.
 
 ```
-Browser chat (/)  ──►  FastAPI (:9000)  ──►  LangGraph agent (Groq LLM)
-                                                   │  MCP over HTTP
-                                                   ▼
-                                     MCP server (:8000)  — 5 tools
-                                       ├─ get_patient      ─┐
-                                       ├─ list_patients     ├─ SQLite (hospital.db)
-                                       ├─ hospital_stats   ─┘
-                                       ├─ search_drug      ── openFDA API
-                                       └─ get_observations ── public FHIR R4 server
+Browser chat (/)  â”€â”€â–º  FastAPI (:9000)  â”€â”€â–º  LangGraph agent (Groq LLM)
+                                                   â”‚  MCP over HTTP
+                                                   â–¼
+                                     MCP server (:8000)  â€” 5 tools
+                                       â”œâ”€ get_patient      â”€â”
+                                       â”œâ”€ list_patients     â”œâ”€ SQLite (hospital.db)
+                                       â”œâ”€ hospital_stats   â”€â”˜
+                                       â”œâ”€ search_drug      â”€â”€ openFDA API
+                                       â””â”€ get_observations â”€â”€ public FHIR R4 server
 ```
 
 ## Setup (Windows / PowerShell)
@@ -57,7 +57,7 @@ app/
   database.py      SQLite schema + seed data
   tools/           patients.py, drugs.py, fhir.py (plain Python logic)
   mcp_server.py    FastMCP server that exposes the tools
-  agent.py         LangGraph ReAct agent that calls the MCP tools
+  agent.py         Groq agent that calls the MCP tools
   api.py           FastAPI endpoints + chat page
 static/index.html  chat UI
 main.py            starts MCP server + API together
